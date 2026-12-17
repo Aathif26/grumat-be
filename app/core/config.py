@@ -1,5 +1,6 @@
 from functools import lru_cache
 from typing import Annotated, Literal
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -36,6 +37,33 @@ class Settings(BaseSettings):
         case_sensitive=True,
         extra="ignore",
     )
+
+    @field_validator("DATABASE_URL", mode="before")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        """Convert standard Postgres/Neon URLs into asyncpg-compatible URLs."""
+        if not isinstance(value, str):
+            return value
+        raw = value.strip()
+        if not raw:
+            return raw
+
+        parts = urlsplit(raw)
+        scheme = (
+            "postgresql+asyncpg"
+            if parts.scheme in {"postgres", "postgresql"}
+            else parts.scheme
+        )
+
+        query_params = dict(parse_qsl(parts.query, keep_blank_values=True))
+        sslmode = query_params.pop("sslmode", None)
+        query_params.pop("channel_binding", None)
+        if sslmode and "ssl" not in query_params:
+            query_params["ssl"] = sslmode
+
+        return urlunsplit(
+            (scheme, parts.netloc, parts.path, urlencode(query_params), parts.fragment)
+        )
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
