@@ -21,8 +21,14 @@ class Settings(BaseSettings):
     DATABASE_URL: str = ""
 
     SECRET_KEY: str = ""
+    JWT_ALGORITHM: Literal["HS256", "HS384", "HS512"] = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    REFRESH_COOKIE_NAME: str = "grumat_refresh_token"
+    REFRESH_COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
+    PASSWORD_RESET_TOKEN_EXPIRE_MINUTES: int = 30
+    FRONTEND_URL: str = "http://localhost:3000"
+    EMAIL_BACKEND: Literal["dev", "noop"] = "dev"
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -47,6 +53,8 @@ class Settings(BaseSettings):
                 raise ValueError("Wildcard CORS origins ('*') are not allowed in production.")
             if self.DEBUG:
                 raise ValueError("DEBUG must be false in production.")
+            if len(self.SECRET_KEY.strip()) < 32:
+                raise ValueError("SECRET_KEY must be at least 32 characters in production.")
         return self
 
     @property
